@@ -18,11 +18,13 @@ return new class extends Migration
                 ->restrictOnDelete();
         });
 
-        // Hapus constraint target lama.
-        DB::statement("
-            ALTER TABLE payments
-            DROP CONSTRAINT payments_target_check
-        ");
+        // Constraint bernama hanya dikelola melalui PostgreSQL.
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement("
+                ALTER TABLE payments
+                DROP CONSTRAINT IF EXISTS payments_target_check
+            ");
+        }
 
         // Hapus index dan foreign key order lama.
         Schema::table('payments', function (Blueprint $table) {
@@ -33,23 +35,25 @@ return new class extends Migration
         });
 
         // Aturan target pembayaran yang baru.
-        DB::statement("
-            ALTER TABLE payments
-            ADD CONSTRAINT payments_target_check
-            CHECK (
-                (
-                    booking_id IS NOT NULL
-                    AND settlement_id IS NULL
-                    AND purpose = 'booking_dp'
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement("
+                ALTER TABLE payments
+                ADD CONSTRAINT payments_target_check
+                CHECK (
+                    (
+                        booking_id IS NOT NULL
+                        AND settlement_id IS NULL
+                        AND purpose = 'booking_dp'
+                    )
+                    OR
+                    (
+                        booking_id IS NULL
+                        AND settlement_id IS NOT NULL
+                        AND purpose = 'settlement_payment'
+                    )
                 )
-                OR
-                (
-                    booking_id IS NULL
-                    AND settlement_id IS NOT NULL
-                    AND purpose = 'settlement_payment'
-                )
-            )
-        ");
+            ");
+        }
     }
 
     public function down(): void
@@ -65,10 +69,12 @@ return new class extends Migration
             );
         }
 
-        DB::statement("
-            ALTER TABLE payments
-            DROP CONSTRAINT payments_target_check
-        ");
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement("
+                ALTER TABLE payments
+                DROP CONSTRAINT IF EXISTS payments_target_check
+            ");
+        }
 
         Schema::table('payments', function (Blueprint $table) {
             $table->dropIndex(['settlement_id', 'status']);
@@ -82,22 +88,24 @@ return new class extends Migration
             $table->index(['order_id', 'status']);
         });
 
-        DB::statement("
-            ALTER TABLE payments
-            ADD CONSTRAINT payments_target_check
-            CHECK (
-                (
-                    booking_id IS NOT NULL
-                    AND order_id IS NULL
-                    AND purpose = 'booking_dp'
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement("
+                ALTER TABLE payments
+                ADD CONSTRAINT payments_target_check
+                CHECK (
+                    (
+                        booking_id IS NOT NULL
+                        AND order_id IS NULL
+                        AND purpose = 'booking_dp'
+                    )
+                    OR
+                    (
+                        booking_id IS NULL
+                        AND order_id IS NOT NULL
+                        AND purpose = 'order_payment'
+                    )
                 )
-                OR
-                (
-                    booking_id IS NULL
-                    AND order_id IS NOT NULL
-                    AND purpose = 'order_payment'
-                )
-            )
-        ");
+            ");
+        }
     }
 };

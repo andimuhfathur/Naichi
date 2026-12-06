@@ -18,8 +18,9 @@ return new class extends Migration
                 ->constrained('ingredients')
                 ->restrictOnDelete();
 
-            // Jumlah stok dalam satuan dasar ingredient.
-            $table->decimal('quantity_on_hand', 14, 3)->default(0);
+            // Selalu menggunakan satuan dasar bahan.
+            $table->decimal('quantity_on_hand', 14, 3)
+                ->default(0);
 
             $table->timestampTz('last_updated_at')->nullable();
 
@@ -33,7 +34,7 @@ return new class extends Migration
 
         DB::statement("
             ALTER TABLE ingredient_stocks
-            ADD CONSTRAINT ingredient_stocks_quantity_check
+            ADD CONSTRAINT ingredient_stocks_quantity_valid
             CHECK (quantity_on_hand >= 0)
         ");
     }

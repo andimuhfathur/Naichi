@@ -13,30 +13,26 @@ return new class extends Migration
         Schema::create('ingredient_units', function (Blueprint $table) {
             $table->id();
 
-            $table->string('unit_code', 20)->unique();
-            $table->string('name', 50);
-            $table->string('symbol', 15);
+            $table->string('unit_code', 30)->unique();
+            $table->string('name', 100);
+            $table->string('symbol', 20);
 
-            // mass, volume, count
+            // weight, volume, count
             $table->string('dimension', 20);
 
-            // Faktor terhadap satuan kanonis dimensinya.
-            $table->decimal('conversion_factor', 14, 6);
+            // Konversi ke unit referensi dimensinya.
+            $table->decimal('conversion_factor', 14, 8);
 
             $table->boolean('is_active')->default(true);
 
             $table->timestamps();
+
+            $table->index(['dimension', 'is_active']);
         });
 
         DB::statement("
             ALTER TABLE ingredient_units
-            ADD CONSTRAINT ingredient_units_dimension_check
-            CHECK (dimension IN ('mass', 'volume', 'count'))
-        ");
-
-        DB::statement("
-            ALTER TABLE ingredient_units
-            ADD CONSTRAINT ingredient_units_factor_check
+            ADD CONSTRAINT ingredient_units_conversion_positive
             CHECK (conversion_factor > 0)
         ");
     }
@@ -46,4 +42,3 @@ return new class extends Migration
         Schema::dropIfExists('ingredient_units');
     }
 };
-

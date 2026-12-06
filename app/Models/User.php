@@ -57,4 +57,34 @@ class User extends Authenticatable
     {
         return $this->hasMany(KitchenStatusLog::class, 'changed_by');
     }
+
+    public function locationLogs()
+    {
+        return $this->hasMany(EmployeeLocationLog::class);
+    }
+
+    public function purchases()
+    {
+        return $this->hasMany(Purchase::class, 'purchased_by');
+    }
+
+    public function receivedPurchases()
+    {
+        return $this->hasMany(Purchase::class, 'received_by');
+    }
+
+    public function purchaseAuditsReviewed()
+    {
+        return $this->hasMany(PurchaseAudit::class, 'reviewed_by');
+    }
+
+    public function portionPredictionsGenerated()
+    {
+        return $this->hasMany(PortionPrediction::class, 'generated_by');
+    }
+
+    public function aiFeedbackSubmitted()
+    {
+        return $this->hasMany(AiFeedback::class, 'submitted_by');
+    }
 }

@@ -8,13 +8,15 @@ use App\Http\Requests\Payment\VerifyPaymentRequest;
 use App\Http\Requests\Payment\RecordSettlementTransferPaymentRequest;
 use App\Models\Payment;
 use App\Services\PaymentService;
+use App\Services\CoreApiQrisService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class PaymentController extends Controller
 {
     public function __construct(
-        protected PaymentService  $paymentService
+        protected PaymentService $paymentService,
+        protected CoreApiQrisService $coreQris
     ) {}
 
     /**
@@ -42,14 +44,13 @@ class PaymentController extends Controller
     }
 
     /**
-     * Membuat Snap transaction.
+     * Membuat transaksi QRIS melalui Midtrans Core API.
      *
-     * POST /api/payments/{payment}/snap
+     * POST /api/payments/{payment}/qris
      */
-    public function snap(int $payment): JsonResponse
+    public function createQris(int $payment): JsonResponse
     {
-        $result = $this->paymentService
-            ->createSnapTransaction($payment);
+        $result = $this->coreQris->createForPayment($payment);
 
         return response()->json([
             'message' => 'Transaksi pembayaran berhasil disiapkan.',
@@ -65,8 +66,7 @@ class PaymentController extends Controller
     public function createSettlementQris(
         int $settlement
     ): JsonResponse {
-        $result = $this->paymentService
-            ->createSettlementQrisPayment($settlement);
+        $result = $this->coreQris->createForSettlement($settlement);
 
         return response()->json([
             'message' => 'Pembayaran QRIS berhasil disiapkan.',
@@ -162,72 +162,97 @@ class PaymentController extends Controller
             'provider' => $payment->provider,
             'provider_reference' => $payment->provider_reference,
 
-            'snap_token' => $payment->snap_token,
-            'redirect_url' => $payment->redirect_url,
+            'snap_token' => null,
+            'redirect_url' => null,
+            'qris_url' => $payment->qris_url,
+            'qr_string' => $payment->qr_string,
+            'midtrans_transaction_id' => $payment->midtrans_transaction_id,
+            'payment_expires_at' => $payment->payment_expires_at?->toIso8601String(),
 
-            'paid_at' => $payment->paid_at,
-            'confirmed_at' => $payment->confirmed_at,
+            'paid_at' => $payment->paid_at?->toIso8601String(),
+            'confirmed_at' => $payment->confirmed_at?->toIso8601String(),
         ];
     }
 
     /**
-     * Membaca status pembayaran DP booking.
+     * Membaca status pembayaran QRIS untuk booking DP maupun settlement.
      *
      * GET /api/payments/{paymentCode}/status
      */
     public function status(string $paymentCode): JsonResponse
     {
         $payment = Payment::query()
-            ->with([
-                'booking.bookingTables.cafeTable',
-            ])
+            ->with(['booking.bookingTables.cafeTable', 'settlement'])
             ->where('payment_code', $paymentCode)
-            ->where('purpose', 'booking_dp')
+            ->where('provider', 'midtrans')
+            ->where('method', 'qris')
             ->firstOrFail();
 
-        $booking = $payment->booking;
+        // Refresh gateway status, then reload relations so the response contains
+        // the latest booking/settlement state as well as the latest payment state.
+        $this->coreQris->refreshStatus((int) $payment->id);
 
-        if (!$booking) {
-            abort(404, 'Booking untuk pembayaran ini tidak ditemukan.');
+        $payment = Payment::query()
+            ->with(['booking.bookingTables.cafeTable', 'settlement'])
+            ->findOrFail($payment->id);
+
+        $data = [
+            'payment' => [
+                'id' => $payment->id,
+                'payment_code' => $payment->payment_code,
+                'purpose' => $payment->purpose,
+                'amount' => $payment->amount,
+                'method' => $payment->method,
+                'status' => $payment->status,
+                'provider' => $payment->provider,
+                'provider_reference' => $payment->provider_reference,
+                'qris_url' => $payment->qris_url,
+                'qr_string' => $payment->qr_string,
+                'midtrans_transaction_id' => $payment->midtrans_transaction_id,
+                'payment_expires_at' => $payment->payment_expires_at?->toIso8601String(),
+                'paid_at' => $payment->paid_at?->toIso8601String(),
+                'confirmed_at' => $payment->confirmed_at?->toIso8601String(),
+            ],
+        ];
+
+        if ($payment->purpose === 'booking_dp' && $payment->booking) {
+            $booking = $payment->booking;
+
+            $data['booking'] = [
+                'booking_code' => $booking->booking_code,
+                'customer' => [
+                    'name' => $booking->customer_name,
+                    'phone' => $booking->customer_phone,
+                    'email' => $booking->customer_email,
+                ],
+                'reservation' => [
+                    'table_combination_id' => $booking->table_combination_id,
+                    'status' => $booking->status,
+                    'starts_at' => $booking->starts_at?->toIso8601String(),
+                    'slot_end_at' => $booking->slot_end_at?->toIso8601String(),
+                    'expires_at' => $booking->expires_at?->toIso8601String(),
+                    'party_size' => $booking->party_size,
+                ],
+                'tables' => $booking->bookingTables->map(fn ($allocation) => [
+                    'table_id' => $allocation->cafe_table_id,
+                    'table_code' => $allocation->cafeTable?->table_code,
+                    'allocated_capacity' => $allocation->allocated_capacity,
+                ])->values(),
+            ];
+        } elseif ($payment->purpose === 'settlement_payment' && $payment->settlement) {
+            $settlement = $payment->settlement;
+
+            $data['settlement'] = [
+                'settlement_code' => $settlement->settlement_code,
+                'status' => $settlement->status,
+                'amount_due' => $settlement->amount_due,
+                'paid_at' => $settlement->paid_at?->toIso8601String(),
+            ];
         }
 
         return response()->json([
             'message' => 'Status pembayaran berhasil diambil.',
-            'data' => [
-                'payment' => [
-                    'id' => $payment->id,
-                    'payment_code' => $payment->payment_code,
-                    'purpose' => $payment->purpose,
-                    'amount' => $payment->amount,
-                    'method' => $payment->method,
-                    'status' => $payment->status,
-                    'provider' => $payment->provider,
-                    'paid_at' => $payment->paid_at?->toIso8601String(),
-                    'redirect_url' => $payment->redirect_url,
-                ],
-
-                'booking' => [
-                    'id' => $booking->id,
-                    'booking_code' => $booking->booking_code,
-                    'customer' => [
-                        'name' => $booking->customer_name,
-                        'phone' => $booking->customer_phone,
-                        'email' => $booking->customer_email,
-                    ],
-                    'reservation' => [
-                        'starts_at' => $booking->starts_at?->toIso8601String(),
-                        'party_size' => $booking->party_size,
-                        'status' => $booking->status,
-                        'expires_at' => $booking->expires_at?->toIso8601String(),
-                    ],
-                    'tables' => $booking->bookingTables->map(
-                        fn($allocation) => [
-                            'table_code' => $allocation->cafeTable?->table_code,
-                            'allocated_capacity' => $allocation->allocated_capacity,
-                        ]
-                    )->values(),
-                ],
-            ],
+            'data' => $data,
         ]);
     }
 }

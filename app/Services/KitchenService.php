@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Http\Resources\Kitchen\KitchenOrderItemResource;
 use App\Models\KitchenStatusLog;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -13,7 +12,8 @@ use Illuminate\Validation\ValidationException;
 class KitchenService
 {
     public function __construct(
-        protected OrderStatusAggregator $aggregator
+        protected OrderStatusAggregator $aggregator,
+        protected StockMovementService $stockMovementService
     ) {}
 
     public function updateItemStatus(
@@ -24,7 +24,7 @@ class KitchenService
         ?string $cancellationReason = null,
     ): OrderItem {
 
-        // Ambil ID order untuk menentukan urutan penguncian.
+        // Ambil ID order induk.
         $orderId = OrderItem::query()
             ->whereKey($itemId)
             ->value('order_id');
@@ -151,10 +151,28 @@ class KitchenService
 
             /*
             |--------------------------------------------------------------------------
-            | 6. Perbarui item
+            | 6. Konsumsi stok ketika produksi dimulai
             |--------------------------------------------------------------------------
             */
 
+            if (
+                $newStatus === 'preparing'
+                && $previousStatus === 'received'
+            ) {
+                $this->stockMovementService->consumeForOrderItem(
+                    $item,
+                    $userId
+                );
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | 7. Perbarui status item
+            |--------------------------------------------------------------------------
+            */
+
+            // Pembatalan tidak otomatis mengembalikan stok yang sudah
+            // dikonsumsi dalam proses produksi.
             $item->update([
                 'status' => $newStatus,
 
@@ -173,7 +191,7 @@ class KitchenService
 
             /*
             |--------------------------------------------------------------------------
-            | 7. Catat riwayat perubahan
+            | 8. Catat riwayat perubahan status
             |--------------------------------------------------------------------------
             */
 
@@ -188,7 +206,7 @@ class KitchenService
 
             /*
             |--------------------------------------------------------------------------
-            | 8. Hitung ulang status order
+            | 9. Hitung ulang status order
             |--------------------------------------------------------------------------
             */
 
@@ -196,7 +214,7 @@ class KitchenService
 
             /*
             |--------------------------------------------------------------------------
-            | 9. Kembalikan item terbaru
+            | 10. Kembalikan item terbaru
             |--------------------------------------------------------------------------
             */
 

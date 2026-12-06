@@ -43,6 +43,7 @@ class UpdateUserRequest extends FormRequest
                 Rule::in([
                     'cashier',
                     'kitchen',
+                    'stocker',
                 ]),
             ],
         ];

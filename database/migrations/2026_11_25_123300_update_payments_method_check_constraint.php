@@ -8,16 +8,18 @@ return new class extends Migration
 {
     public function up(): void
     {
-        DB::statement("
-            ALTER TABLE payments
-            DROP CONSTRAINT payments_method_check
-        ");
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement("
+                ALTER TABLE payments
+                DROP CONSTRAINT IF EXISTS payments_method_check
+            ");
 
-        DB::statement("
-            ALTER TABLE payments
-            ADD CONSTRAINT payments_method_check
-            CHECK (method IN ('cash', 'qris', 'bank_transfer'))
-        ");
+            DB::statement("
+                ALTER TABLE payments
+                ADD CONSTRAINT payments_method_check
+                CHECK (method IN ('cash', 'qris', 'bank_transfer'))
+            ");
+        }
     }
 
     public function down(): void
@@ -32,15 +34,17 @@ return new class extends Migration
             );
         }
 
-        DB::statement("
-            ALTER TABLE payments
-            DROP CONSTRAINT payments_method_check
-        ");
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement("
+                ALTER TABLE payments
+                DROP CONSTRAINT IF EXISTS payments_method_check
+            ");
 
-        DB::statement("
-            ALTER TABLE payments
-            ADD CONSTRAINT payments_method_check
-            CHECK (method IN ('cash', 'qris'))
-        ");
+            DB::statement("
+                ALTER TABLE payments
+                ADD CONSTRAINT payments_method_check
+                CHECK (method IN ('cash', 'qris'))
+            ");
+        }
     }
 };

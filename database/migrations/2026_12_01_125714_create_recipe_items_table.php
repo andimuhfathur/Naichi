@@ -21,10 +21,11 @@ return new class extends Migration
                 ->constrained('ingredients')
                 ->restrictOnDelete();
 
-            // Kuantitas dalam satuan dasar ingredient.
+            // Jumlah bahan untuk yield resep.
+            // Menggunakan satuan dasar ingredient.
             $table->decimal('quantity_required', 14, 6);
 
-            // Persentase kehilangan bahan saat persiapan.
+            // Persentase bahan yang diperkirakan terbuang.
             $table->decimal('waste_percentage', 5, 2)
                 ->default(0);
 
@@ -32,7 +33,6 @@ return new class extends Migration
 
             $table->timestamps();
 
-            // Satu bahan hanya dicatat sekali dalam satu resep.
             $table->unique(
                 ['recipe_id', 'ingredient_id'],
                 'recipe_items_recipe_ingredient_unique'
@@ -43,13 +43,13 @@ return new class extends Migration
 
         DB::statement("
             ALTER TABLE recipe_items
-            ADD CONSTRAINT recipe_items_quantity_check
+            ADD CONSTRAINT recipe_items_quantity_positive
             CHECK (quantity_required > 0)
         ");
 
         DB::statement("
             ALTER TABLE recipe_items
-            ADD CONSTRAINT recipe_items_waste_check
+            ADD CONSTRAINT recipe_items_waste_valid
             CHECK (
                 waste_percentage >= 0
                 AND waste_percentage <= 100

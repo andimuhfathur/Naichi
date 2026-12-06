@@ -13,19 +13,21 @@ return new class extends Migration
         Schema::create('ingredients', function (Blueprint $table) {
             $table->id();
 
-            // Harus konsisten dengan kode bahan pada kontrak AI.
+            // Kode bahan harus konsisten dengan kontrak AI.
             $table->string('ingredient_code', 50)->unique();
 
             $table->string('name', 150);
 
             $table->string('category', 100)->nullable();
 
+            // Satuan dasar stok bahan.
             $table->foreignId('base_unit_id')
                 ->constrained('ingredient_units')
                 ->restrictOnDelete();
 
-            // Disimpan dalam satuan dasar bahan.
-            $table->decimal('minimum_stock', 14, 3)->default(0);
+            // Batas minimum stok dalam satuan dasar.
+            $table->decimal('minimum_stock', 14, 3)
+                ->default(0);
 
             $table->text('description')->nullable();
 
@@ -33,12 +35,13 @@ return new class extends Migration
 
             $table->timestamps();
 
-            $table->index(['category', 'is_active']);
+            $table->index(['name', 'is_active']);
+            $table->index('category');
         });
 
         DB::statement("
             ALTER TABLE ingredients
-            ADD CONSTRAINT ingredients_minimum_stock_check
+            ADD CONSTRAINT ingredients_minimum_stock_valid
             CHECK (minimum_stock >= 0)
         ");
     }

@@ -18,63 +18,67 @@ return new class extends Migration
         });
 
         // Satu kasbon hanya boleh memiliki satu payment.
+        // Partial index didukung PostgreSQL dan SQLite.
         DB::statement("
             CREATE UNIQUE INDEX payments_cash_advance_unique
             ON payments (cash_advance_id)
             WHERE cash_advance_id IS NOT NULL
         ");
 
-        // Perluas target pembayaran.
-        DB::statement("
-            ALTER TABLE payments
-            DROP CONSTRAINT payments_target_check
-        ");
+        // Constraint CHECK menggunakan sintaks PostgreSQL.
+        // SQLite tidak mendukung DROP CONSTRAINT / ADD CONSTRAINT.
+        if (DB::getDriverName() === 'pgsql') {
 
-        DB::statement("
-            ALTER TABLE payments
-            ADD CONSTRAINT payments_target_check
-            CHECK (
-                (
-                    booking_id IS NOT NULL
-                    AND settlement_id IS NULL
-                    AND cash_advance_id IS NULL
-                    AND purpose = 'booking_dp'
-                )
-                OR
-                (
-                    booking_id IS NULL
-                    AND settlement_id IS NOT NULL
-                    AND cash_advance_id IS NULL
-                    AND purpose = 'settlement_payment'
-                )
-                OR
-                (
-                    booking_id IS NULL
-                    AND settlement_id IS NULL
-                    AND cash_advance_id IS NOT NULL
-                    AND purpose = 'kasbon_settlement'
-                )
-            )
-        ");
+            DB::statement("
+                ALTER TABLE payments
+                DROP CONSTRAINT IF EXISTS payments_target_check
+            ");
 
-        // Tambahkan metode internal tanpa menghapus metode lama.
-        DB::statement("
-            ALTER TABLE payments
-            DROP CONSTRAINT payments_method_check
-        ");
-
-        DB::statement("
-            ALTER TABLE payments
-            ADD CONSTRAINT payments_method_check
-            CHECK (
-                method IN (
-                    'cash',
-                    'qris',
-                    'bank_transfer',
-                    'internal'
+            DB::statement("
+                ALTER TABLE payments
+                ADD CONSTRAINT payments_target_check
+                CHECK (
+                    (
+                        booking_id IS NOT NULL
+                        AND settlement_id IS NULL
+                        AND cash_advance_id IS NULL
+                        AND purpose = 'booking_dp'
+                    )
+                    OR
+                    (
+                        booking_id IS NULL
+                        AND settlement_id IS NOT NULL
+                        AND cash_advance_id IS NULL
+                        AND purpose = 'settlement_payment'
+                    )
+                    OR
+                    (
+                        booking_id IS NULL
+                        AND settlement_id IS NULL
+                        AND cash_advance_id IS NOT NULL
+                        AND purpose = 'kasbon_settlement'
+                    )
                 )
-            )
-        ");
+            ");
+
+            DB::statement("
+                ALTER TABLE payments
+                DROP CONSTRAINT IF EXISTS payments_method_check
+            ");
+
+            DB::statement("
+                ALTER TABLE payments
+                ADD CONSTRAINT payments_method_check
+                CHECK (
+                    method IN (
+                        'cash',
+                        'qris',
+                        'bank_transfer',
+                        'internal'
+                    )
+                )
+            ");
+        }
     }
 
     public function down(): void
@@ -89,41 +93,44 @@ return new class extends Migration
             );
         }
 
-        DB::statement("
-            ALTER TABLE payments
-            DROP CONSTRAINT payments_target_check
-        ");
+        if (DB::getDriverName() === 'pgsql') {
 
-        DB::statement("
-            ALTER TABLE payments
-            ADD CONSTRAINT payments_target_check
-            CHECK (
-                (
-                    booking_id IS NOT NULL
-                    AND settlement_id IS NULL
-                    AND purpose = 'booking_dp'
+            DB::statement("
+                ALTER TABLE payments
+                DROP CONSTRAINT IF EXISTS payments_target_check
+            ");
+
+            DB::statement("
+                ALTER TABLE payments
+                ADD CONSTRAINT payments_target_check
+                CHECK (
+                    (
+                        booking_id IS NOT NULL
+                        AND settlement_id IS NULL
+                        AND purpose = 'booking_dp'
+                    )
+                    OR
+                    (
+                        booking_id IS NULL
+                        AND settlement_id IS NOT NULL
+                        AND purpose = 'settlement_payment'
+                    )
                 )
-                OR
-                (
-                    booking_id IS NULL
-                    AND settlement_id IS NOT NULL
-                    AND purpose = 'settlement_payment'
+            ");
+
+            DB::statement("
+                ALTER TABLE payments
+                DROP CONSTRAINT IF EXISTS payments_method_check
+            ");
+
+            DB::statement("
+                ALTER TABLE payments
+                ADD CONSTRAINT payments_method_check
+                CHECK (
+                    method IN ('cash', 'qris', 'bank_transfer')
                 )
-            )
-        ");
-
-        DB::statement("
-            ALTER TABLE payments
-            DROP CONSTRAINT payments_method_check
-        ");
-
-        DB::statement("
-            ALTER TABLE payments
-            ADD CONSTRAINT payments_method_check
-            CHECK (
-                method IN ('cash', 'qris', 'bank_transfer')
-            )
-        ");
+            ");
+        }
 
         DB::statement("
             DROP INDEX IF EXISTS payments_cash_advance_unique

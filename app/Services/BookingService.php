@@ -36,10 +36,24 @@ class BookingService
                 self::TIMEZONE
             );
 
-            $startsAtUtc = $startsAt->utc();
+            $startsAtUtc = $startsAt->utc()->toIso8601String();
 
-            $startOfDay = $startsAt->startOfDay()->utc();
-            $endOfDay = $startsAt->endOfDay()->utc();
+            $startOfDayUtc = $startsAt
+                ->startOfDay()
+                ->utc()
+                ->toIso8601String();
+
+            $endOfDayUtc = $startsAt
+                ->endOfDay()
+                ->utc()
+                ->toIso8601String();
+
+            $holdMinutes = (int) config(
+                'naichi.booking.hold_minutes',
+                10
+            );
+
+            $expiresAt = $now->addMinutes($holdMinutes);
 
             $partySize = (int) $data['party_size'];
 
@@ -157,8 +171,8 @@ class BookingService
 
             $hasConflict = Booking::query()
                 ->whereBetween('starts_at', [
-                    $startOfDay,
-                    $endOfDay,
+                    $startOfDayUtc,
+                    $endOfDayUtc,
                 ])
                 ->whereHas('bookingTables', function ($query) use ($tableIds) {
                     $query->whereIn('cafe_table_id', $tableIds);
@@ -171,7 +185,7 @@ class BookingService
                         ->orWhere(function ($pendingQuery) use ($now) {
                             $pendingQuery
                                 ->where('status', 'pending_payment')
-                                ->where('expires_at', '>', $now->utc());
+                                ->where('expires_at', '>', $now);
                         });
                 })
                 ->exists();
@@ -225,9 +239,7 @@ class BookingService
                 'party_size' => $partySize,
                 'status' => 'pending_payment',
 
-                'expires_at' => $now->addMinutes(
-                    config('naichi.booking.hold_minutes', 10)
-                )->utc(),
+                'expires_at' => $expiresAt,
 
                 'notes' => $data['notes'] ?? null,
             ]);

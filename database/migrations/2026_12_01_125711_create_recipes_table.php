@@ -17,10 +17,9 @@ return new class extends Migration
                 ->constrained('menus')
                 ->restrictOnDelete();
 
-            // Nomor versi resep untuk setiap menu.
-            $table->unsignedInteger('version');
+            $table->unsignedInteger('version')->default(1);
 
-            // Jumlah porsi yang dihasilkan resep ini.
+            // Jumlah porsi yang dihasilkan resep.
             $table->decimal('yield_portions', 12, 3)
                 ->default(1);
 
@@ -46,25 +45,11 @@ return new class extends Migration
 
         DB::statement("
             ALTER TABLE recipes
-            ADD CONSTRAINT recipes_version_check
-            CHECK (version > 0)
-        ");
-
-        DB::statement("
-            ALTER TABLE recipes
-            ADD CONSTRAINT recipes_yield_check
+            ADD CONSTRAINT recipes_yield_positive
             CHECK (yield_portions > 0)
         ");
 
-        DB::statement("
-            ALTER TABLE recipes
-            ADD CONSTRAINT recipes_status_check
-            CHECK (
-                status IN ('draft', 'active', 'archived')
-            )
-        ");
-
-        // Satu menu hanya boleh mempunyai satu resep aktif.
+        // Satu resep aktif untuk satu menu.
         DB::statement("
             CREATE UNIQUE INDEX recipes_one_active_per_menu
             ON recipes (menu_id)

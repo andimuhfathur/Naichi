@@ -22,6 +22,10 @@ class RoleSeeder extends Seeder
                 'name' => 'kitchen',
                 'description' => 'Kepala koki dan petugas dapur',
             ],
+            [
+                'name' => 'stocker',
+                'description' => 'Mengelola yang mengatur Stok',
+            ],
         ];
 
         foreach ($roles as $role) {

@@ -3,23 +3,23 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable([
-    'unit_code',
-    'name',
-    'symbol',
-    'dimension',
-    'conversion_factor',
-    'is_active',
-])]
 class IngredientUnit extends Model
 {
+    protected $fillable = [
+        'unit_code',
+        'name',
+        'symbol',
+        'dimension',
+        'conversion_factor',
+        'is_active',
+    ];
+
     protected function casts(): array
     {
         return [
-            'conversion_factor' => 'decimal:6',
+            'conversion_factor' => 'decimal:8',
             'is_active' => 'boolean',
         ];
     }

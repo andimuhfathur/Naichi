@@ -20,6 +20,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'provider_reference',
     'snap_token',
     'redirect_url',
+    'qris_url',
+    'qr_string',
+    'midtrans_transaction_id',
+    'payment_expires_at',
+    'provider_response',
     'paid_at',
     'confirmed_by',
     'confirmed_at',
@@ -37,6 +42,8 @@ class Payment extends Model
             'paid_at' => 'datetime',
             'confirmed_by' => 'integer',
             'confirmed_at' => 'datetime',
+            'payment_expires_at' => 'datetime',
+            'provider_response' => 'array',
         ];
     }
 

@@ -16,6 +16,7 @@ class UserService
     private const STAFF_ROLES = [
         'cashier',
         'kitchen',
+        'stocker',
     ];
 
     /**
