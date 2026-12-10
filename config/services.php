@@ -40,6 +40,7 @@ return [
         'signature_secret_key' => env('MIDTRANS_SIGNATURE_SECRET_KEY'),
         'client_key' => env('MIDTRANS_CLIENT_KEY'),
         'is_production' => env('MIDTRANS_IS_PRODUCTION', false),
+        'qris_acquirer' => env('MIDTRANS_QRIS_ACQUIRER', 'gopay'),
     ],
 
 ];
